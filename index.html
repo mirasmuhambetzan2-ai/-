@@ -1,0 +1,1466 @@
+```html
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Магнит өрісін интерактивті визуализациялау</title>
+  <style>
+    :root {
+      --bg: #162a6e;
+      --bg-deep: #102057;
+      --surface: #1b3280;
+      --surface-2: #122461;
+      --ink: #ffffff;
+      --muted: rgba(255, 255, 255, 0.78);
+      --line: rgba(255, 255, 255, 0.16);
+      --gold: #f5c826;
+      --gold-ink: #111827;
+      --north: #f47264;
+      --south: #8db5ff;
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.18);
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.18);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c173d;
+        --bg-deep: #08112e;
+        --surface: #122154;
+        --surface-2: #0a1436;
+        --ink: #ffffff;
+        --muted: rgba(255, 255, 255, 0.76);
+        --line: rgba(255, 255, 255, 0.14);
+        --gold: #f5c826;
+        --gold-ink: #111827;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+      line-height: 1.5;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      padding-bottom: max(40px, env(safe-area-inset-bottom));
+    }
+
+    /* Жоғарғы навигация панелі */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(16, 32, 87, 0.94);
+      border-bottom: 1px solid var(--line);
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-bottom: 10px;
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+
+    .topbar-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: 0;
+      padding: 4px 6px;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      background: var(--gold);
+      color: var(--gold-ink);
+      border-color: var(--gold);
+    }
+
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+
+    /* Интерактивті магнит өрісі экраны */
+    .field-stage {
+      position: relative;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 48px 48px;
+      border-bottom: 1px solid var(--line);
+      padding: 22px 16px 26px;
+      overflow: hidden;
+    }
+
+    .field-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 2;
+      max-width: 470px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(26px, 5.2vw, 38px);
+      line-height: 1.14;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-grade {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(11, 22, 62, 0.55);
+      border: 1px solid var(--line);
+      touch-action: none;
+    }
+
+    #field-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #field-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    .stage-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .drag-hint {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .turn-btn {
+      background: var(--bg-deep);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .turn-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Төменгі "Магнитті көріп үйрен" блогы */
+    .learn-band {
+      padding: 22px 0 6px;
+    }
+
+    .learn-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .learn-title {
+      margin: 0 0 8px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(20px, 3.6vw, 25px);
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .learn-desc {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: var(--muted);
+      max-width: 520px;
+    }
+
+    .gold-btn {
+      background: var(--gold);
+      color: var(--gold-ink);
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.04);
+    }
+
+    /* 10 тақырып тізімі */
+    .topics-section {
+      padding: 20px 0 10px;
+    }
+
+    .topics-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .topics-heading {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .topics-count {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .topics-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topic-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 13px 15px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .topic-row:hover {
+      border-color: var(--gold);
+      background: var(--surface-2);
+    }
+
+    .topic-badge {
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--gold);
+      color: var(--gold-ink);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .topic-row-title {
+      flex: 1;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .topic-arrow {
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    /* Тақырып ішкі беті */
+    .lesson-page {
+      padding-top: 18px;
+    }
+
+    .back-row {
+      margin-bottom: 12px;
+    }
+
+    .ghost-btn {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .lesson-banner {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--gold);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+    }
+
+    .lesson-kicker {
+      margin: 0 0 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(19px, 3.2vw, 24px);
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-btn.active {
+      background: var(--gold);
+      color: var(--gold-ink);
+      border-color: var(--gold);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .stack > * + * {
+      margin-top: 12px;
+    }
+
+    .video-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+
+    .video-cover-btn {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: #0b163e;
+      cursor: pointer;
+      display: block;
+    }
+
+    .video-cover-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-cover-scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 22, 62, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .play-circle {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--gold);
+      color: var(--gold-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .video-frame iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .video-empty {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .theory-copy {
+      margin: 0 0 14px;
+      white-space: pre-line;
+      font-size: 15px;
+    }
+
+    .sub-card {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 13px 14px;
+    }
+
+    .prob-title {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+    }
+
+    .prob-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .prob-input {
+      flex: 1 1 160px;
+      min-width: 130px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .soft-btn {
+      background: rgba(245, 200, 38, 0.16);
+      color: var(--gold);
+      border: 1px solid rgba(245, 200, 38, 0.35);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .msg-ok {
+      margin-top: 9px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: var(--ok-soft);
+      color: #86efac;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+
+    .msg-err {
+      margin-top: 9px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: var(--err-soft);
+      color: #fca5a5;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+
+    .sol-box {
+      margin-top: 9px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-size: 13.5px;
+    }
+
+    .external-box {
+      text-align: center;
+      padding: 14px 8px;
+    }
+
+    .external-title {
+      margin: 0 0 12px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 560px) {
+      .canvas-wrap {
+        height: 250px;
+      }
+
+      .tabs {
+        gap: 6px;
+      }
+
+      .tab-btn {
+        font-size: 12px;
+        padding: 9px 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" id="nav-brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 11V14C5 17.866 8.134 21 12 21C15.866 21 19 17.866 19 14V11H15.5V14C15.5 15.933 13.933 17.5 12 17.5C10.067 17.5 8.5 15.933 8.5 14V11H5Z" fill="#ef4444"/>
+          <rect x="5" y="6" width="3.5" height="5" fill="#f87171"/>
+          <rect x="15.5" y="6" width="3.5" height="5" fill="#60a5fa"/>
+        </svg>
+        <span>Магнит өрісі</span>
+      </button>
+      <div class="nav-group">
+        <button type="button" class="nav-btn active" id="nav-home">Басты бет</button>
+        <button type="button" class="nav-btn" id="nav-topics">Тақырыптар</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <script>
+    const TOPICS = [
+      {
+        id: 1,
+        title: "Магнит өрісі және оның көздері",
+        youtubeId: "YMgBTjAN9Jg",
+        practiceYoutubeId: "a-Ix9o4Df-0",
+        gameUrl: "https://view.genially.com/6b1102905c0013e604b7e44d",
+        testUrl: "https://forms.gle/CxJaeJ2jVTTWcivz5",
+        theory: "Магнит өрісі — қозғалыстағы электр зарядтары мен магниттелген денелердің арасындағы өзара әрекетті жүзеге асыратын материя түрі.\n\nНегізгі көздері:\n• Қозғалыстағы зарядтар және электр тогы бар өткізгіштер;\n• Тұрақты магниттер;\n• Жердің магнит өрісі.\n\nМагнит өрісін тек қозғалыстағы зарядқа немесе токты өткізгішке әсер ететін күш арқылы байқауға болады.",
+        problems: [
+          {
+            question: "Тұрақты магниттің қандай екі полюсі болады? (Қысқаша 1–2 сөзбен жаз: мысалы, оңтүстік және солтүстік)",
+            answer: "солтүстік және оңтүстік",
+            solution: "Кез келген магниттің солтүстік (N) және оңтүстік (S) полюстері болады; бір полюсті жеке бөліп алу мүмкін емес."
+          },
+          {
+            question: "Қозғалмай тұрған электронға біртекті магнит өрісі қандай күшпен әсер етеді? (Сан мәнін жаз, Н)",
+            answer: "0",
+            solution: "Магнит өрісі тек қозғалыстағы зарядқа әсер етеді, сондықтан тыныш тұрған зарядқа әсер ететін күш 0 Н-ға тең."
+          },
+          {
+            question: "Аттас магнит полюстері бір-біріне қалай әсер етеді? (тебіледі / тартылады)",
+            answer: "тебіледі",
+            solution: "Біртекті (аттас) полюстер өзара тебіледі, ал әртекті полюстер тартылады."
+          }
+        ]
+      },
+      {
+        id: 2,
+        title: "Эрстед тәжірибесі",
+        youtubeId: "eZM9EelWDWo",
+        practiceYoutubeId: "gZEslzNW7XE",
+        gameUrl: "https://view.genially.com/6b13dae5407625c7fee1b794",
+        testUrl: "https://forms.gle/uG575rbV49HNxotA8",
+        theory: "1820 жылы дат физигі Ханс Кристиан Эрстед ток жүріп тұрған өткізгіштің маңында орналасқан магнит тілінің бұрылатынын байқады.\n\nТәжірибе қорытындысы:\n• Электр тогы айналасында магнит өрісін тудырады;\n• Ток бағыты өзгергенде магнит тілінің бұрылу бағыты да қарама-қарсы жаққа өзгереді;\n• Бұл тәжірибе электр және магнит құбылыстарының өзара байланысын дәлелдеді.",
+        problems: [
+          {
+            question: "Эрстед тәжірибесі қай жылы жасалды? (Жылды жаз)",
+            answer: "1820",
+            solution: "Ханс Кристиан Эрстед өзінің әйгілі тәжірибесін 1820 жылы жүргізді."
+          },
+          {
+            question: "Өткізгіштегі ток күшін нөлге дейін азайтсақ, магнит тілі бастапқы күйіне қайта ма? (иә / жоқ)",
+            answer: "иә",
+            solution: "Ток тоқтағанда электр тогы тудыратын магнит өрісі жоғалады, сондықтан магнит тілі Жер өрісі бойынша бастапқы бағытына қайтады."
+          },
+          {
+            question: "Ток бағытын кері бағытқа өзгертсек, магнит өрісінің бағыты қалай өзгереді? (қарама-қарсы / өзгермейді)",
+            answer: "қарама-қарсы",
+            solution: "Ток бағыты өзгергенде оның айналасындағы магнит өрісінің бағыты да қарама-қарсы жаққа бұрылады."
+          }
+        ]
+      },
+      {
+        id: 3,
+        title: "Магнит индукциясы векторы (Тл)",
+        youtubeId: "jQcTTXP7xXE",
+        practiceYoutubeId: "avmB_ZuOzrY",
+        gameUrl: "https://view.genially.com/6b1412366f3305341fe970ef",
+        testUrl: "https://forms.gle/RRPY8SJ6vSaf2kJ59",
+        theory: "Магнит өрісінің күштік сипаттамасы магнит индукциясы векторы (B) болып табылады.\n\nХБЖ-да өлшем бірлігі — тесла (Тл). 1 Тл = 1 Н / (А · м).\n\nЕгер өріс бағытына перпендикуляр орналасқан токты өткізгішке F күш әсер етсе, магнит индукциясы модулі:\nB = F / (I · l)\nмұндағы I — ток күші (А), l — өткізгіштің белсенді бөлігінің ұзындығы (м).",
+        problems: [
+          {
+            question: "Магнит индукциясы 0,4 Тл өріске перпендикуляр орналасқан, ұзындығы 0,5 м өткізгішпен 3 А ток өтеді. Ампер күшін тап (Н).",
+            answer: "0.6",
+            solution: "F = B · I · l = 0,4 · 3 · 0,5 = 0,6 Н."
+          },
+          {
+            question: "Ұзындығы 0,2 м өткізгіштегі ток күші 5 А болғанда, магнит өрісі тарапынан 0,4 Н күш әсер етеді (θ = 90°). Магнит индукциясын тап (Тл).",
+            answer: "0.4",
+            solution: "B = F / (I · l) = 0,4 / (5 · 0,2) = 0,4 / 1 = 0,4 Тл."
+          },
+          {
+            question: "Магнит индукциясының ХБЖ-дағы өлшем бірлігі қалай аталады? (атауын жаз)",
+            answer: "тесла",
+            solution: "Магнит индукциясы векторының өлшем бірлігі — тесла (белгіленуі: Тл)."
+          }
+        ]
+      },
+      {
+        id: 4,
+        title: "Магнит индукциясының сызықтары, бұрғы ережесі",
+        youtubeId: "xAvdM8gC1AA",
+        practiceYoutubeId: "kFCi-G1jtok",
+        gameUrl: "https://view.genially.com/6b14373f6f3305341f068638",
+        testUrl: "https://forms.gle/ci7XpnHGtnekpE3H8",
+        theory: "Магнит индукциясының сызықтары — әрбір нүктесінде жүргізілген жанама магнит индукциясы векторының бағытымен сәйкес келетін шартты сызықтар.\n\nНегізгі қасиеттері:\n• Тұйық сызықтар (құйынды өріс), басы мен соңы жоқ;\n• Бір-бірімен қиылыспайды;\n• Тұрақты магниттің сыртында N полюсінен шығып, S полюсіне кіреді.\n\nБұрғы ережесі: бұрғының ілгерілемелі қозғалысын ток бағытымен бағыттасақ, тұтқасының айналу бағыты магнит индукциясы сызықтарының бағытын көрсетеді.",
+        problems: [
+          {
+            question: "Тұрақты магниттің сыртында магнит индукциясы сызықтары қай полюстен шығады? (N немесе солтүстік)",
+            answer: "солтүстік",
+            solution: "Магниттің сыртында индукция сызықтары солтүстік (N) полюстен шығып, оңтүстік (S) полюске кіреді."
+          },
+          {
+            question: "Магнит индукциясының сызықтары өзара қиылыса ала ма? (иә / жоқ)",
+            answer: "жоқ",
+            solution: "Егер қиылысса, қиылысу нүктесінде магнит индукциясы векторының екі түрлі бағыты болар еді, бұл мүмкін емес."
+          },
+          {
+            question: "Магнит индукциясы сызықтары тұйық па әлде ашық па? (тұйық / ашық)",
+            answer: "тұйық",
+            solution: "Магнит өрісі құйынды өріс болғандықтан, оның индукция сызықтары әрқашан тұйық болады."
+          }
+        ]
+      },
+      {
+        id: 5,
+        title: "Ампер күші, сол қол ережесі",
+        youtubeId: "pZePJgnRfkA",
+        practiceYoutubeId: "XZWUMT4vibw",
+        gameUrl: "https://view.genially.com/6b143e4abe7709210bfa620c",
+        testUrl: "https://forms.gle/ofsERrnkCNGJnSaL9",
+        theory: "Магнит өрісі тарапынан токты өткізгішке әсер ететін күш Ампер күші деп аталады.\n\nМодулі: F = B · I · l · sin α,\nмұндағы α — ток бағыты мен магнит индукциясы векторы арасындағы бұрыш.\n\nСол қол ережесі: сол қолды алақанға индукция сызықтары кіретіндей, ал төрт саусақты ток бағытымен бағыттап ұстасақ, 90° бұрышқа ашылған бас бармақ Ампер күшінің бағытын көрсетеді.",
+        problems: [
+          {
+            question: "B = 0,5 Тл магнит өрісіне перпендикуляр (α = 90°) орналасқан, ұзындығы 0,4 м өткізгішпен 2 А ток өтеді. Ампер күшін тап (Н).",
+            answer: "0.4",
+            solution: "F = B · I · l · sin 90° = 0,5 · 2 · 0,4 · 1 = 0,4 Н."
+          },
+          {
+            question: "Токты өткізгіш магнит индукциясы сызықтарына параллель (α = 0°) орналасса, Ампер күші неге тең? (Н)",
+            answer: "0",
+            solution: "sin 0° = 0 болғандықтан, F = B · I · l · 0 = 0 Н."
+          },
+          {
+            question: "Ампер күшінің бағытын анықтау үшін қай қолдың ережесі қолданылады? (сол / оң)",
+            answer: "сол",
+            solution: "Ампер күшінің бағыты сол қол ережесімен анықталады."
+          }
+        ]
+      },
+      {
+        id: 6,
+        title: "Лоренц күші",
+        youtubeId: "bw8Xh2gt8ss",
+        practiceYoutubeId: "E60ncFwGEzI",
+        gameUrl: "https://view.genially.com/6b157a95efa5be6f40e5aa9b",
+        testUrl: "https://forms.gle/fnjzD4airW2jDCbs7",
+        theory: "Магнит өрісі тарапынан қозғалыстағы жеке электр зарядына әсер ететін күш Лоренц күші деп аталады.\n\nМодулі: Fл = |q| · v · B · sin α,\nмұндағы |q| — заряд модулі (Кл), v — жылдамдық модулі (м/с), B — магнит индукциясы (Тл), α — v және B векторлары арасындағы бұрыш.\n\nЛоренц күші әрдайым жылдамдық векторына перпендикуляр бағытталғандықтан, бөлшектің кинетикалық энергиясын өзгертпейді (жұмыс атқармайды).",
+        problems: [
+          {
+            question: "Магнит индукциясы 0,2 Тл өріске перпендикуляр (α = 90°) 10 м/с жылдамдықпен ұшқан, заряды 0,5 Кл бөлшекке әсер ететін Лоренц күшін тап (Н).",
+            answer: "1",
+            solution: "Fл = |q| · v · B · sin 90° = 0,5 · 10 · 0,2 · 1 = 1 Н."
+          },
+          {
+            question: "Зарядталған бөлшек магнит индукциясы сызықтарының бойымен (α = 0°) қозғалса, Лоренц күші неге тең? (Н)",
+            answer: "0",
+            solution: "sin 0° = 0 болғандықтан, Лоренц күші 0 Н-ға тең."
+          },
+          {
+            question: "Біртекті магнит өрісіне перпендикуляр ұшқан зарядталған бөлшек қандай траекториямен қозғалады? (шеңбер / түзу)",
+            answer: "шеңбер",
+            solution: "Жылдамдыққа перпендикуляр тұрақты күш әсерінен бөлшек шеңбер бойымен бірқалыпты қозғалады."
+          }
+        ]
+      },
+      {
+        id: 7,
+        title: "Магнит ағыны",
+        youtubeId: "HNZ-2651abA",
+        practiceYoutubeId: "O0K7RINxjAU",
+        gameUrl: "https://view.genially.com/6b1581226f3305341fe9723d",
+        testUrl: "https://forms.gle/4wes6AVAQcPfiu7R6",
+        theory: "Магнит ағыны (Φ) — берілген бетті тесіп өтетін магнит индукциясы сызықтарының санын сипаттайтын физикалық шама.\n\nФормуласы: Φ = B · S · cos α,\nмұндағы B — магнит индукциясы (Тл), S — контур ауданы (м²), α — магнит индукциясы векторы мен бет нормалі арасындағы бұрыш.\n\nХБЖ-да өлшем бірлігі — вебер (Вб). 1 Вб = 1 Тл · м².",
+        problems: [
+          {
+            question: "Ауданы 0,2 м² контурды тесіп өтетін магнит ағыны 0,6 Вб болса, перпендикуляр өрістің магнит индукциясын тап (Тл).",
+            answer: "3",
+            solution: "Φ = B · S · cos 0° → B = Φ / S = 0,6 / 0,2 = 3 Тл."
+          },
+          {
+            question: "Магнит ағынының ХБЖ-дағы өлшем бірлігі қалай аталады? (атауын жаз)",
+            answer: "вебер",
+            solution: "Магнит ағыны вебермен (Вб) өлшенеді."
+          },
+          {
+            question: "Магнит индукциясы 0,5 Тл, ауданы 0,4 м² бетке өріс нормаль бойымен (α = 0°) өтсе, магнит ағыны неге тең? (Вб)",
+            answer: "0.2",
+            solution: "Φ = B · S · cos 0° = 0,5 · 0,4 · 1 = 0,2 Вб."
+          }
+        ]
+      },
+      {
+        id: 8,
+        title: "Электромагниттік индукция (Фарадей)",
+        youtubeId: "Pci4Xyg0gS8",
+        practiceYoutubeId: "a2BPirhBUJ4",
+        gameUrl: "https://view.genially.com/6b15ac92efa5be6f400c61ee",
+        testUrl: "https://forms.gle/3hjcQHUb1TpPdW6R8",
+        theory: "1831 жылы Майкл Фарадей тұйық контур арқылы өтетін магнит ағыны өзгергенде контурда электр тогы пайда болатынын ашты.\n\nБұл құбылыс электромагниттік индукция, ал пайда болған ток индукциялық ток деп аталады.\n\nМаңызды шарт: индукциялық ток магнит ағынының өзі бар жерде емес, тек магнит ағыны уақыт бойынша өзгергенде ғана пайда болады.",
+        problems: [
+          {
+            question: "Электромагниттік индукция құбылысын ашқан ғалымның тегі? (Фарадей)",
+            answer: "фарадей",
+            solution: "Электромагниттік индукцияны 1831 жылы ағылшын физигі Майкл Фарадей ашты."
+          },
+          {
+            question: "Тұйық катушка ішіндегі магнит өрісі өзгермесе (ΔΦ = 0), индукциялық ток пайда бола ма? (иә / жоқ)",
+            answer: "жоқ",
+            solution: "Магнит ағыны өзгермесе, электромагниттік индукция құбылысы жүрмейді, индукциялық ток болмайды."
+          },
+          {
+            question: "Электромагниттік индукция құбылысы қай жылы ашылды? (Жылды жаз)",
+            answer: "1831",
+            solution: "Майкл Фарадей электромагниттік индукция құбылысын 1831 жылы ашты."
+          }
+        ]
+      },
+      {
+        id: 9,
+        title: "Ленц ережесі, индукция ЭҚК-і",
+        youtubeId: "3LGI2QH7mf8",
+        practiceYoutubeId: "wyj7Wx0v6w0",
+        gameUrl: "https://view.genially.com/6b15ae2b8ebde9dc733e3ad0",
+        testUrl: "https://forms.gle/Gw5zqcNbziJ2xtRH6",
+        theory: "Ленц ережесі: тұйық контурда пайда болатын индукциялық ток өзінің магнит өрісімен оны тудырған магнит ағынының өзгерісіне қарсы әрекет ететін бағытта бағытталады.\n\nЛенц ережесі энергияның сақталу заңының салдары болып табылады.\n\nИндукция ЭҚК-і (εᵢ) — контурдағы магнит ағынының өзгеру жылдамдығына тура пропорционал шама: εᵢ = −ΔΦ / Δt.",
+        problems: [
+          {
+            question: "0,2 с ішінде контурдағы магнит ағыны 0,4 Вб-ге өзгерді. Индукция ЭҚК-інің модулін тап (В).",
+            answer: "2",
+            solution: "|εᵢ| = |ΔΦ| / Δt = 0,4 / 0,2 = 2 В."
+          },
+          {
+            question: "Ленц ережесі қандай іргелі заңмен байланысты? (энергияның сақталу заңы)",
+            answer: "энергияның сақталу заңы",
+            solution: "Егер индукциялық ток өрісі ағынның өзгерісіне қарсы әсер етпесе, энергия тегін пайда болар еді."
+          },
+          {
+            question: "Магнитті катушкаға жақындатқанда, катушканың сол жақ беті магнитке қалай әсер етеді? (тебіледі / тартылады)",
+            answer: "тебіледі",
+            solution: "Ленц ережесі бойынша магниттің жақындауына қарсы әрекет ету үшін катушка аттас полюс түзіп, тебіледі."
+          }
+        ]
+      },
+      {
+        id: 10,
+        title: "Өздік индукция, индуктивтілік, генератор",
+        youtubeId: "3eAggzSAB24",
+        practiceYoutubeId: "3mgJZZJggK4",
+        gameUrl: "https://view.genially.com/6b15afc1efa5be6f400ea936",
+        testUrl: "https://forms.gle/ZxfT6XF5iFdDQj9c7",
+        theory: "Өздік индукция — өткізгіштегі ток күші өзгерген кезде сол өткізгіштің өзінде индукция ЭҚК-інің пайда болу құбылысы.\n\nКонтурдың магнит ағынының ток күшіне пропорционалдық коэффициенті индуктивтілік (L) деп аталады. Өлшем бірлігі — генри (Гн). Ф = L · I.\n\nГенератор — механикалық энергияны магнит өрісіндегі раманың айналуы арқылы электр энергиясына түрлендіретін құрылғы.",
+        problems: [
+          {
+            question: "Индуктивтілігі 0,2 Гн катушка арқылы 5 А ток өткенде, оның өзіндік магнит ағыны неге тең? (Вб)",
+            answer: "1",
+            solution: "Φ = L · I = 0,2 · 5 = 1 Вб."
+          },
+          {
+            question: "Индуктивтіліктің ХБЖ-дағы өлшем бірлігі қалай аталады? (атауын жаз)",
+            answer: "генри",
+            solution: "Индуктивтіліктің өлшем бірлігі — генри (белгіленуі: Гн)."
+          },
+          {
+            question: "Генератор энергияның қандай түрін электр энергиясына айналдырады? (механикалық)",
+            answer: "механикалық",
+            solution: "Электр генераторы механикалық энергияны электр энергиясына түрлендіреді."
+          }
+        ]
+      }
+    ];
+
+    const state = {
+      activeTab: "theory",
+      playingVideos: {},
+      problemState: {},
+      magnet: {
+        x: 0.56,
+        y: 0.54,
+        angle: 0,
+        dragging: false
+      }
+    };
+
+    let fieldAnimId = null;
+
+    function getTopicIdFromHash() {
+      const m = window.location.hash.match(/^#t([1-9]|10)$/);
+      return m ? Number(m[1]) : null;
+    }
+
+    function initTopicState(topic) {
+      state.playingVideos = {};
+      state.problemState = {};
+      topic.problems.forEach((_, idx) => {
+        state.problemState[idx] = {
+          value: "",
+          status: null,
+          showSolution: false
+        };
+      });
+    }
+
+    function normalizeAnswer(str) {
+      return String(str || "")
+        .trim()
+        .toLowerCase()
+        .replace(/,/g, ".")
+        .replace(/\s+/g, " ");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function updateTopNav(isLesson) {
+      const homeBtn = document.getElementById("nav-home");
+      const topicsBtn = document.getElementById("nav-topics");
+      if (!homeBtn || !topicsBtn) return;
+      if (isLesson) {
+        homeBtn.classList.remove("active");
+        topicsBtn.classList.add("active");
+      } else {
+        homeBtn.classList.add("active");
+        topicsBtn.classList.remove("active");
+      }
+    }
+
+    function renderHome() {
+      const rowsHtml = TOPICS.map(t => `
+        <button type="button" class="topic-row" data-topic-id="${t.id}">
+          <span class="topic-badge">${t.id}</span>
+          <span class="topic-row-title">${escapeHtml(t.title)}</span>
+          <span class="topic-arrow">→</span>
+        </button>
+      `).join("");
+
+      return `
+        <section class="field-stage">
+          <div class="field-inner">
+            <div class="hero-copy">
+              <h1>Магнит өрісін интерактивті визуализациялау</h1>
+              <p class="hero-grade">9 сынып, 3 тоқсан</p>
+            </div>
+
+            <div class="canvas-wrap">
+              <canvas id="field-canvas"></canvas>
+            </div>
+
+            <div class="stage-foot">
+              <span class="drag-hint">Магнитті сүйреп көр</span>
+              <button type="button" class="turn-btn" id="turn-magnet-btn">Бұру</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="wrap">
+          <section class="learn-band">
+            <div class="learn-box">
+              <h2 class="learn-title">Магнитті көріп үйрен</h2>
+              <p class="learn-desc">Магнит өрісінің 10 тақырыбы. Әрқайсысында видео, есеп, ойын және тест бар.</p>
+              <button type="button" class="gold-btn" id="go-topics-btn">Тақырыптарға өту →</button>
+            </div>
+          </section>
+
+          <section class="topics-section" id="topics-list-section">
+            <div class="topics-head">
+              <h2 class="topics-heading">10 тақырып</h2>
+              <span class="topics-count">9 сынып</span>
+            </div>
+            <div class="topics-grid">${rowsHtml}</div>
+          </section>
+        </div>
+      `;
+    }
+
+    function initMagneticFieldCanvas() {
+      if (fieldAnimId) {
+        cancelAnimationFrame(fieldAnimId);
+        fieldAnimId = null;
+      }
+      const canvas = document.getElementById("field-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas, { passive: true });
+
+      const mHalfW = 42;
+      const mHalfH = 14;
+
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+        return {
+          x: clientX - rect.left,
+          y: clientY - rect.top,
+          w: rect.width,
+          h: rect.height
+        };
+      }
+
+      function onDown(e) {
+        const pos = getPointerPos(e);
+        const mx = state.magnet.x * pos.w;
+        const my = state.magnet.y * pos.h;
+        if (Math.hypot(pos.x - mx, pos.y - my) <= 68) {
+          state.magnet.dragging = true;
+          canvas.classList.add("dragging");
+        }
+      }
+
+      function onMove(e) {
+        if (!state.magnet.dragging) return;
+        const pos = getPointerPos(e);
+        const padX = 56;
+        const padY = 34;
+        const clampedX = Math.max(padX, Math.min(pos.w - padX, pos.x));
+        const clampedY = Math.max(padY, Math.min(pos.h - padY, pos.y));
+        state.magnet.x = clampedX / pos.w;
+        state.magnet.y = clampedY / pos.h;
+      }
+
+      function onUp() {
+        state.magnet.dragging = false;
+        canvas.classList.remove("dragging");
+      }
+
+      canvas.addEventListener("mousedown", onDown);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+
+      canvas.addEventListener("touchstart", onDown, { passive: true });
+      window.addEventListener("touchmove", onMove, { passive: true });
+      window.addEventListener("touchend", onUp);
+
+      // Диполь өрісінің бағытын есептеу (N полюсі оң бағытта бастапқыда)
+      function fieldVectorAt(px, py, mx, my, angle) {
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const poleOffset = 30;
+        const nx = mx + cosA * poleOffset;
+        const ny = my + sinA * poleOffset;
+        const sx = mx - cosA * poleOffset;
+        const sy = my - sinA * poleOffset;
+
+        let dxn = px - nx;
+        let dyn = py - ny;
+        let rn2 = dxn * dxn + dyn * dyn + 180;
+        let rn3 = Math.pow(rn2, 1.5);
+
+        let dxs = px - sx;
+        let dys = py - sy;
+        let rs2 = dxs * dxs + dys * dys + 180;
+        let rs3 = Math.pow(rs2, 1.5);
+
+        const bx = dxn / rn3 - dxs / rs3;
+        const by = dyn / rn3 - dys / rs3;
+        const mag = Math.hypot(bx, by) || 1;
+        return { vx: bx / mag, vy: by / mag, strength: Math.min(1, mag * 6500) };
+      }
+
+      function draw() {
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const mx = state.magnet.x * w;
+        const my = state.magnet.y * h;
+        const angle = state.magnet.angle;
+
+        const stepX = 18;
+        const stepY = 16;
+        const tickLen = 9;
+
+        for (let y = 12; y <= h - 12; y += stepY) {
+          for (let x = 12; x <= w - 12; x += stepX) {
+            // Магнит денесінің ішіне тікелей баспау
+            const lx = (x - mx) * Math.cos(-angle) - (y - my) * Math.sin(-angle);
+            const ly = (x - mx) * Math.sin(-angle) + (y - my) * Math.cos(-angle);
+            if (Math.abs(lx) < mHalfW + 4 && Math.abs(ly) < mHalfH + 4) continue;
+
+            const vec = fieldVectorAt(x, y, mx, my, angle);
+            const x1 = x - vec.vx * (tickLen * 0.5);
+            const y1 = y - vec.vy * (tickLen * 0.5);
+            const x2 = x + vec.vx * (tickLen * 0.5);
+            const y2 = y + vec.vy * (tickLen * 0.5);
+
+            const isWarm = vec.vx * Math.cos(angle) + vec.vy * Math.sin(angle) > 0.15;
+            ctx.strokeStyle = isWarm
+              ? `rgba(244, 114, 100, ${0.45 + vec.strength * 0.45})`
+              : `rgba(165, 198, 255, ${0.42 + vec.strength * 0.45})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          }
+        }
+
+        // Магнитті сызу (S сол жақта, N оң жақта бастапқы күйде)
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(angle);
+
+        ctx.fillStyle = "#9ec2ff";
+        ctx.strokeStyle = "#102057";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-mHalfW, -mHalfH, mHalfW, mHalfH * 2, [5, 0, 0, 5]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f47264";
+        ctx.beginPath();
+        ctx.roundRect(0, -mHalfH, mHalfW, mHalfH * 2, [0, 5, 5, 0]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#102057";
+        ctx.font = "700 13px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("S", -mHalfW / 2, 0.5);
+        ctx.fillText("N", mHalfW / 2, 0.5);
+
+        ctx.restore();
+
+        fieldAnimId = requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    function renderVideoBlock(videoId, slotKey, title) {
+      const cleanId = videoId && videoId.trim();
+      if (!cleanId) {
+        return `<div class="video-frame"><div class="video-empty">Видео жақында қосылады</div></div>`;
+      }
+
+      if (state.playingVideos[slotKey]) {
+        return `
+          <div class="video-frame">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(cleanId)}?autoplay=1&rel=0"
+              title="${escapeHtml(title)}"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+        `;
+      }
+
+      const thumbUrl = `https://img.youtube.com/vi/${encodeURIComponent(cleanId)}/hqdefault.jpg`;
+      return `
+        <div class="video-frame">
+          <button type="button" class="video-cover-btn" data-play-video="${escapeHtml(slotKey)}" aria-label="${escapeHtml(title)}">
+            <img src="${thumbUrl}" alt="${escapeHtml(title)}" loading="eager" />
+            <span class="video-cover-scrim">
+              <span class="play-circle">▶</span>
+            </span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderTheoryTab(topic) {
+      const cleanId = topic.youtubeId && topic.youtubeId.trim();
+      const ytUrl = cleanId
+        ? `https://www.youtube.com/watch?v=${encodeURIComponent(cleanId)}`
+        : `https://www.youtube.com/results?search_query=${encodeURIComponent(topic.title + " 9 сынып физика")}`;
+
+      return `
+        <div class="panel">
+          ${renderVideoBlock(topic.youtubeId, `t${topic.id}-theory`, topic.title)}
+          <p class="theory-copy">${escapeHtml(topic.theory)}</p>
+          <a class="gold-btn" href="${ytUrl}" target="_blank" rel="noopener noreferrer">▶ YouTube-та ашу</a>
+        </div>
+      `;
+    }
+
+    function renderProblemsTab(topic) {
+      const practiceVideoHtml = topic.practiceYoutubeId && topic.practiceYoutubeId.trim()
+        ? `
+          <div class="panel">
+            ${renderVideoBlock(topic.practiceYoutubeId, `t${topic.id}-practice`, topic.title + " — Есеп")}
+          </div>
+        `
+        : "";
+
+      const cards = topic.problems.map((p, idx) => {
+        const st = state.problemState[idx] || { value: "", status: null, showSolution: false };
+        let feedbackHtml = "";
+        if (st.status === "ok") {
+          feedbackHtml = `<div class="msg-ok">✅ Дұрыс!</div>`;
+        } else if (st.status === "err") {
+          feedbackHtml = `<div class="msg-err">❌ Қайта байқап көр</div>`;
+        }
+        const solutionHtml = st.showSolution
+          ? `<div class="sol-box"><strong>Жауабы (${escapeHtml(p.answer)}):</strong> ${escapeHtml(p.solution)}</div>`
+          : "";
+
+        return `
+          <div class="sub-card">
+            <p class="prob-title"><strong>Есеп ${idx + 1}.</strong> ${escapeHtml(p.question)}</p>
+            <div class="prob-row">
+              <input
+                type="text"
+                class="prob-input"
+                data-prob-idx="${idx}"
+                value="${escapeHtml(st.value)}"
+                placeholder="Жауабын енгіз..."
+              />
+              <button type="button" class="gold-btn" data-check-prob="${idx}">Тексеру</button>
+              <button type="button" class="soft-btn" data-sol-prob="${idx}">Жауабы</button>
+            </div>
+            ${feedbackHtml}
+            ${solutionHtml}
+          </div>
+        `;
+      }).join("");
+
+      return `<div class="stack">${practiceVideoHtml}<div class="panel"><div class="stack">${cards}</div></div></div>`;
+    }
+
+    function renderGamesTab(topic) {
+      if (!topic.gameUrl || !topic.gameUrl.trim()) {
+        return `<div class="panel"><div class="external-box"><p class="external-title">Ойын жақында қосылады</p></div></div>`;
+      }
+      return `
+        <div class="panel">
+          <div class="external-box">
+            <p class="external-title">Интерактивті ойын</p>
+            <a class="gold-btn" href="${escapeHtml(topic.gameUrl.trim())}" target="_blank" rel="noopener noreferrer">🎮 Ойынды ашу</a>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuizTab(topic) {
+      if (!topic.testUrl || !topic.testUrl.trim()) {
+        return `<div class="panel"><div class="external-box"><p class="external-title">Тест жақында қосылады</p></div></div>`;
+      }
+      return `
+        <div class="panel">
+          <div class="external-box">
+            <p class="external-title">Тақырыптық тест</p>
+            <a class="gold-btn" href="${escapeHtml(topic.testUrl.trim())}" target="_blank" rel="noopener noreferrer">📝 Тестті ашу</a>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTopicPage(topic) {
+      const tabs = [
+        { id: "theory", label: "📖 Теория" },
+        { id: "problems", label: "✏️ Есеп" },
+        { id: "games", label: "🎮 Ойындар" },
+        { id: "quiz", label: "📝 Тесттер" }
+      ];
+
+      const tabsHtml = tabs.map(tb => `
+        <button
+          type="button"
+          class="tab-btn ${state.activeTab === tb.id ? "active" : ""}"
+          data-tab="${tb.id}"
+        >${tb.label}</button>
+      `).join("");
+
+      let contentHtml = "";
+      if (state.activeTab === "theory") contentHtml = renderTheoryTab(topic);
+      else if (state.activeTab === "problems") contentHtml = renderProblemsTab(topic);
+      else if (state.activeTab === "games") contentHtml = renderGamesTab(topic);
+      else if (state.activeTab === "quiz") contentHtml = renderQuizTab(topic);
+
+      return `
+        <div class="wrap lesson-page">
+          <div class="back-row">
+            <button type="button" class="ghost-btn" id="back-to-home">← Басты бет</button>
+          </div>
+          <section class="lesson-banner">
+            <p class="lesson-kicker">${topic.id}-тақырып</p>
+            <h2>${escapeHtml(topic.title)}</h2>
+          </section>
+          <div class="tabs">${tabsHtml}</div>
+          ${contentHtml}
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const topicId = getTopicIdFromHash();
+      if (topicId) {
+        updateTopNav(true);
+        const topic = TOPICS.find(t => t.id === topicId) || TOPICS[0];
+        app.innerHTML = renderTopicPage(topic);
+      } else {
+        updateTopNav(false);
+        app.innerHTML = renderHome();
+        initMagneticFieldCanvas();
+      }
+      bindEvents();
+    }
+
+    function navigateHome() {
+      window.location.hash = "";
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function navigateToTopicsList() {
+      if (getTopicIdFromHash()) {
+        window.location.hash = "";
+        render();
+      }
+      const sec = document.getElementById("topics-list-section");
+      if (sec) sec.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function bindEvents() {
+      const brandBtn = document.getElementById("nav-brand");
+      if (brandBtn) brandBtn.addEventListener("click", navigateHome);
+
+      const navHome = document.getElementById("nav-home");
+      if (navHome) navHome.addEventListener("click", navigateHome);
+
+      const navTopics = document.getElementById("nav-topics");
+      if (navTopics) navTopics.addEventListener("click", navigateToTopicsList);
+
+      const backHome = document.getElementById("back-to-home");
+      if (backHome) backHome.addEventListener("click", navigateHome);
+
+      const goTopicsBtn = document.getElementById("go-topics-btn");
+      if (goTopicsBtn) goTopicsBtn.addEventListener("click", navigateToTopicsList);
+
+      const turnBtn = document.getElementById("turn-magnet-btn");
+      if (turnBtn) {
+        turnBtn.addEventListener("click", () => {
+          state.magnet.angle += Math.PI / 4;
+        });
+      }
+
+      document.querySelectorAll("[data-topic-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.getAttribute("data-topic-id"));
+          const topic = TOPICS.find(t => t.id === id);
+          if (topic) {
+            state.activeTab = "theory";
+            initTopicState(topic);
+            window.location.hash = `#t${id}`;
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.getAttribute("data-tab");
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-play-video]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-play-video");
+          state.playingVideos[key] = true;
+          render();
+        });
+      });
+
+      document.querySelectorAll(".prob-input").forEach(input => {
+        input.addEventListener("input", () => {
+          const idx = Number(input.getAttribute("data-prob-idx"));
+          if (state.problemState[idx]) {
+            state.problemState[idx].value = input.value;
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-check-prob]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-check-prob"));
+          const topicId = getTopicIdFromHash() || 1;
+          const topic = TOPICS.find(t => t.id === topicId) || TOPICS[0];
+          const prob = topic.problems[idx];
+          const st = state.problemState[idx];
+          if (!prob || !st) return;
+
+          const userAns = normalizeAnswer(st.value);
+          const rightAns = normalizeAnswer(prob.answer);
+          st.status = userAns && userAns === rightAns ? "ok" : "err";
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-sol-prob]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-sol-prob"));
+          const st = state.problemState[idx];
+          if (st) {
+            st.showSolution = !st.showSolution;
+            render();
+          }
+        });
+      });
+    }
+
+    window.addEventListener("hashchange", () => {
+      const id = getTopicIdFromHash();
+      if (id) {
+        const topic = TOPICS.find(t => t.id === id) || TOPICS[0];
+        initTopicState(topic);
+      }
+      render();
+    });
+
+    const initialTopicId = getTopicIdFromHash();
+    if (initialTopicId) {
+      const initTopic = TOPICS.find(t => t.id === initialTopicId) || TOPICS[0];
+      initTopicState(initTopic);
+    }
+    render();
+  </script>
+</body>
+</html>
+
+```
